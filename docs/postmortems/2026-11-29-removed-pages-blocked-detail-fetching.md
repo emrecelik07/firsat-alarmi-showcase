@@ -43,6 +43,16 @@ its list can be read, and problems with item pages are only noted in the scan's 
 - Items seen in the latest list are fetched first.
 - A test covers a source with three removed and three current items.
 
+## Action items
+
+| Action | Status |
+| --- | --- |
+| Treat 404 and 410 as "item gone" instead of a failure | Done, 29 November 2026 |
+| Fetch items from the latest list first | Done, 29 November 2026 |
+| Add a test with removed and current items in one source | Done, 29 November 2026 |
+| Show filled, untried and empty counts per source on the admin screen | Done, 30 November 2026 |
+| Alert when the number of waiting items passes a threshold | **Open.** The threshold is not chosen yet |
+
 ## What is not known
 
 - **How long the items waited.** Failed pages were not retried for 7 days, so according to the code the next scan would have

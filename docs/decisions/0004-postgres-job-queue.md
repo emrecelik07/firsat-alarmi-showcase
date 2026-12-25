@@ -34,3 +34,9 @@ API. The two processes need a way to hand over work, and two scans must never ru
 - It relies on a single worker. At startup every `running` row is treated as abandoned, so a second worker would need a job lock
   with a heartbeat first.
 - If the worker is down at the scheduled time, no row is written and nothing is caught up later. The dead man's switch reports it.
+
+## Reviewed on 26 December 2026
+
+No reason for leaving out a separate queue system was written down when this was decided. Looking at it again, the decision
+stands: Postgres is already running, the queue carries a few jobs a day, and a separate queue service is not worth operating for
+that.

@@ -12,6 +12,8 @@ one server.
 **This repository is a sanitized showcase of the infrastructure, not the application.** The application code, the names of
 the scanned sites, the collected data and every production address are left out on purpose.
 
+The project is developed with Claude Code. The decisions, the review and the operation of the service are mine.
+
 | Part | In this repository |
 | --- | --- |
 | Compose services, log limits, Caddyfile | Same structure as production, with settings that belong to the private app removed |
