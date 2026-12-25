@@ -1,0 +1,36 @@
+# EXAMPLE ONLY. GitHub runs workflows from .github/workflows, so this file never runs here.
+# It shows the deploy job of the private repository. It lives in the same workflow as `check`, which runs the type check,
+# lint, tests against a Postgres 17 service container, and the build.
+
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production # a manual approval rule could be added here without touching the workflow
+    concurrency:
+      group: deploy
+      cancel-in-progress: false # a second deploy waits, it never interrupts a running one
+    steps:
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Update the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && git pull --ff-only && ./deploy/deploy.sh"
+      - name: Check health from outside
+        env:
+          DEPLOY_HEALTH_URL: ${{ secrets.DEPLOY_HEALTH_URL }}
+        run: |
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -m 15 "$DEPLOY_HEALTH_URL"
