@@ -1,0 +1,89 @@
+# Reads .env in this directory (template: .env.example).
+
+# Docker's default json-file driver grows without limit; keep at most 3 x 10 MB per container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app: &app
+  build: .
+  image: firsat-alarmi-showcase:latest
+  restart: unless-stopped
+  logging: *logging
+  environment: &app-env
+    DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/app
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: app
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Runs once on every `up`: applies pending migrations, then exits. api and worker wait for it to succeed.
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["node", "migrate.js"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: ["node", "api.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Long-running background service, not a cron job: it owns the schedule and consumes the queue.
+  worker:
+    <<: *app
+    command: ["node", "worker.js"]
+    # On SIGTERM the worker lets a running scan finish for up to 25 s; Docker must wait a little longer than that.
+    stop_grace_period: 30s
+    environment:
+      <<: *app-env
+      SCAN_PING_URL: ${SCAN_PING_URL:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # The only service reachable from outside. Obtains and renews the TLS certificate by itself.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN is required}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
