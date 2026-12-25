@@ -5,6 +5,8 @@
 # rclone is not installed on the host: it runs from the official image, configured in ~/.config/rclone/rclone.conf.
 # Run from cron or by hand: ./deploy/backup.sh
 set -eu
+# A backup holds user e-mail addresses and password hashes: only this user may read the files.
+umask 077
 cd "$(dirname "$0")/.."
 mkdir -p backups
 
