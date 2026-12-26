@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # Takes a compressed database backup into backups/ and deletes local backups older than 14 days.
-# If BACKUP_REMOTE is set, also copies it off-site with rclone and deletes off-site backups older than 90 days.
+# If BACKUP_REMOTE is set, also copies it off-site with rclone. It deletes nothing there: the storage locks the
+# backups and removes them itself when their time is up (docs/decisions/0003-encrypted-offsite-backups.md).
 # If BACKUP_PING_URL is set, reports success to the monitoring service, or failure to its /fail endpoint.
 # rclone is not installed on the host: it runs from the official image, configured in ~/.config/rclone/rclone.conf.
 # Run from cron or by hand: ./deploy/backup.sh
@@ -45,7 +46,6 @@ if [ -n "$remote" ]; then
       rclone/rclone:1 "$@"
   }
   rclone copy "/data/$(basename "$out")" "$remote"
-  rclone delete --min-age 90d "$remote"
   echo "Copied off-site."
 else
   echo "BACKUP_REMOTE is not set; the backup exists only on this host."

@@ -1,6 +1,6 @@
 # 3. Encrypted off-site backups with rclone
 
-**Decided:** 3 October 2026 · **Status:** in production, restore drill passed on 25 December 2026
+**Decided:** 3 October 2026 · **Extended:** 26 December 2026, deletion lock · **Status:** in production, restore drill passed on 25 December 2026
 
 ## Context
 
@@ -32,3 +32,19 @@ storage provider must not be able to read it.
 - Up to a day of data can be lost between two nightly backups.
 - Restoring is scripted as well: [`restore-drill.sh`](../../deploy/restore-drill.sh) compares row counts with the dump, checks
   constraints and starts the application on the result, without printing any data.
+
+## Extended on 26 December 2026: deletion lock
+
+The storage key on the server can delete as well as write. Whoever took over the server could have destroyed the off-site backups
+together with the database. Now the storage enforces retention itself:
+
+- **Lock:** an R2 bucket lock rule covers the whole bucket for 90 days. Deleting or overwriting a backup is refused in that time,
+  even with a valid key. The server's key is limited to the objects of this one bucket, so it cannot change the rule.
+- **Cleanup:** an R2 lifecycle rule removes backups after 91 days.
+- **`backup.sh` deletes nothing off-site any more.** Its old `rclone delete --min-age 90d` took the age from the file, not from the
+  upload. It could reach a backup whose lock had not ended yet, fail, and stop the next deploy with it. This was reproduced
+  against a local stand-in that answers with R2's documented `409 ObjectLockedByBucketPolicy`: the old script failed, the new one
+  finished.
+
+What the lock does not do: it does not stop anyone from reading (the server also holds the encryption password), and whoever
+controls the Cloudflare account can remove the rule. The price is that no single backup can be deleted early.

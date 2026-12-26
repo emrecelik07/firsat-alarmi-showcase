@@ -84,6 +84,9 @@ In production since 20 November 2026. Rolling back is a manual step: [runbook](d
 A nightly cron job dumps the database, keeps 14 days on the server and 90 days in Cloudflare R2. rclone encrypts the files,
 names included, before upload. Every deploy also takes a backup first.
 
+R2 locks every backup for 90 days: in that time it refuses to delete or overwrite one, even with the server's own key. So taking
+over the server is not enough to destroy the backups ([how and why](docs/decisions/0003-encrypted-offsite-backups.md)).
+
 **Restore drill, 25 December 2026, passed.** A real backup was downloaded from R2 with a freshly created rclone
 configuration and restored into an empty, isolated Postgres of the same version. All 12 tables had the same row counts as the
 dump, and the application started on the restored database.
